@@ -1,6 +1,6 @@
 /**
- * @license
- * SPDX-License-Identifier: Apache-2.0
+- @license
+- SPDX-License-Identifier: Apache-2.0
  */
 
 import React, { useState, useEffect } from 'react';
@@ -12,6 +12,8 @@ import WeeklyScheduleSection from './components/WeeklyScheduleSection';
 import OrderFormSection from './components/OrderFormSection';
 import AboutUsSection from './components/AboutUsSection';
 import TodaysSpecialSection from './components/TodaysSpecialSection';
+import { AdminPanel } from './components/AdminPanel';
+import { fetchMenuFromSheet, SheetMenuItem } from './services/menuApi';
 import { MenuItem, TiffinPackage, OrderItem } from './types';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, ShoppingBag, Phone, MapPin } from 'lucide-react';
@@ -20,6 +22,39 @@ export default function App() {
   const [language, setLanguage] = useState<'my' | 'en'>('my');
   const [activeSection, setActiveSection] = useState<string | null>(null);
   const [cart, setCart] = useState<OrderItem[]>([]);
+
+  // Google Sheet Live Menu & Admin Mode states
+  const [liveMenu, setLiveMenu] = useState<SheetMenuItem[]>([]);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [footerClicks, setFooterClicks] = useState(0);
+
+  const loadLiveMenu = async () => {
+    try {
+      const data = await fetchMenuFromSheet();
+      setLiveMenu(data);
+    } catch (err) {
+      console.error('Sheet load error:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadLiveMenu();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === 'true') {
+      setShowAdmin(true);
+    }
+  }, []);
+
+  // Secret 5-tap on footer to open Admin Mode on mobile
+  const handleFooterClick = () => {
+    const next = footerClicks + 1;
+    if (next >= 5) {
+      setShowAdmin(true);
+      setFooterClicks(0);
+    } else {
+      setFooterClicks(next);
+    }
+  };
 
   // Smooth scroll to top when changing sections on mobile
   useEffect(() => {
@@ -58,7 +93,6 @@ export default function App() {
     const detailLabel = `${labelFreq} - ${tier.label.split(' ')[0]}`;
 
     setCart((prev) => {
-      // Find if same package with same configuration already exists
       const existingIdx = prev.findIndex(
         (i) => i.type === 'package' && i.id === pkg.id && i.details === detailLabel
       );
@@ -113,7 +147,6 @@ export default function App() {
 
   // Helper for fast rendering of active section content
   const renderSectionContent = () => {
-    // Map cart items for easy lookups
     const menuCartMap: { [key: string]: number } = {};
     cart.forEach((i) => {
       if (i.type === 'menu') {
@@ -172,7 +205,6 @@ export default function App() {
     }
   };
 
-
   // Get active section labels
   const getSectionTitle = () => {
     switch (activeSection) {
@@ -195,7 +227,6 @@ export default function App() {
 
   const totalCartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  // Quick cart lookup map for main landing view
   const mainCartMap: { [key: string]: number } = {};
   cart.forEach((i) => {
     if (i.type === 'menu') {
@@ -214,17 +245,15 @@ export default function App() {
         {/* RESPONSIVE LAYOUT DUAL-MODE */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
-          {/* LEFT PANEL: Branding & Linktree Navigation (Sticky on large viewports) */}
+          {/* LEFT PANEL: Branding & Linktree Navigation */}
           <div className={`lg:col-span-5 lg:sticky lg:top-8 space-y-6 
             ${activeSection !== null ? 'hidden lg:block' : 'block'}
           `}>
-            {/* Main branding header */}
             <Header
               language={language}
               setLanguage={setLanguage}
             />
 
-            {/* Vertical Linktree Buttons */}
             <LinktreeNav
               activeSection={activeSection}
               setActiveSection={setActiveSection}
@@ -232,8 +261,6 @@ export default function App() {
               cartCount={totalCartCount}
             />
 
-
-            {/* Quick Contact & Info foot rail */}
             <div className="hidden lg:flex flex-col gap-2.5 items-center text-xs text-gray-400 font-light text-center pt-4">
               <div className="flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-brand-red" />
@@ -260,7 +287,6 @@ export default function App() {
                   transition={{ duration: 0.3, ease: 'easeOut' }}
                   className="space-y-6"
                 >
-                  {/* Sticky Mobile/Tablet Back-Header */}
                   <div className="flex items-center justify-between bg-white/95 backdrop-blur-md border border-gray-100 rounded-2xl p-3 sm:p-4 shadow-sm sticky top-2 z-40">
                     <button
                       onClick={() => setActiveSection(null)}
@@ -275,7 +301,6 @@ export default function App() {
                       {getSectionTitle()}
                     </h2>
 
-                    {/* Quick view shopping bag badge */}
                     <button
                       onClick={() => setActiveSection('order')}
                       className={`relative p-2 rounded-xl transition ${activeSection === 'order' ? 'text-brand-red bg-brand-red-light' : 'text-gray-500 hover:bg-gray-50'}`}
@@ -287,13 +312,11 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Dynamic Rendered Content Component */}
                   <div className="px-1 py-1">
                     {renderSectionContent()}
                   </div>
                 </motion.div>
               ) : (
-                // Desktop Prominent Today's Special Section on default view
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -313,8 +336,11 @@ export default function App() {
         </div>
       </main>
 
-      {/* Footer copyright */}
-      <footer className="w-full text-center py-8 border-t border-gray-200/40 bg-white/30 text-[11px] text-gray-400 font-light space-y-1">
+      {/* Footer copyright (5-tap to open Admin Mode) */}
+      <footer
+        onClick={handleFooterClick}
+        className="w-full text-center py-8 border-t border-gray-200/40 bg-white/30 text-[11px] text-gray-400 font-light space-y-1 select-none"
+      >
         <p className="font-myanmar leading-relaxed">
           &copy; {new Date().getFullYear()} ကောင်းကြိုက် မြန်မာထမင်းဆိုင် ၊ ချိုင့်ဆွဲ ဝန်ဆောင်မှု။ All Rights Reserved.
         </p>
@@ -322,7 +348,15 @@ export default function App() {
           Crafted with love for authentic Burmese taste & health.
         </p>
       </footer>
+
+      {/* Admin Mode Modal */}
+      {showAdmin && (
+        <AdminPanel
+          items={liveMenu}
+          onClose={() => setShowAdmin(false)}
+          onUpdated={loadLiveMenu}
+        />
+      )}
     </div>
   );
 }
-
