@@ -169,6 +169,7 @@ export default function App() {
             language={language}
             onAddToOrder={handleAddToOrder}
             cartItems={menuCartMap}
+            liveMenu={liveMenu}
           />
         );
       case 'packages':
